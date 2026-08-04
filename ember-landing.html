@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ember — Don't let your pipeline go cold</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@500,600,700&display=swap">
+<style>
+  :root{
+    --cream: #FFF8F0;
+    --cream-alt: #FCEFE1;
+    --paper: #FFFFFF;
+    --ink: #1A1A1D;
+    --ink-soft: #635F58;
+    --ink-faint: #A39D93;
+    --line: #ECE3D6;
+
+    --hot: #FF5A1F;
+    --hot-dark: #E1490F;
+    --warm: #FF9A44;
+    --cooling: #5D7A9C;
+    --cold: #AFC0D3;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+
+    --shadow-sm: 0 1px 2px rgba(26,26,29,0.04), 0 1px 1px rgba(26,26,29,0.03);
+    --shadow-md: 0 8px 24px rgba(26,26,29,0.07);
+    --shadow-lg: 0 20px 48px rgba(26,26,29,0.10);
+  }
+
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+  body{
+    margin:0;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  h1,h2,h3,h4{
+    font-family: 'General Sans', 'Inter', sans-serif;
+    margin: 0;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  p{ margin:0; }
+  a{ color: inherit; text-decoration: none; }
+  ul{ margin:0; padding:0; list-style:none; }
+  button{ font-family: inherit; cursor:pointer; border:none; }
+
+  .wrap{
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+  section{ padding: 120px 0; }
+  @media (max-width: 720px){
+    section{ padding: 72px 0; }
+    .wrap{ padding: 0 20px; }
+  }
+
+  .eyebrow{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--hot-dark);
+    margin-bottom: 18px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:6px; height:6px;
+    border-radius:50%;
+    background: var(--hot);
+    box-shadow: 0 0 0 4px rgba(255,90,31,0.15);
+  }
+
+  /* ---------- NAV ---------- */
+  nav{
+    position: sticky; top:0; z-index: 50;
+    background: rgba(255,248,240,0.85);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap{
+    display:flex; align-items:center; justify-content:space-between;
+    padding-top: 18px; padding-bottom: 18px;
+  }
+  .logo{
+    display:flex; align-items:center; gap:9px;
+    font-family:'General Sans', sans-serif;
+    font-weight:700; font-size:19px;
+  }
+  .logo-mark{
+    width:22px; height:22px; border-radius:7px;
+    background: linear-gradient(145deg, var(--hot), var(--hot-dark));
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 2px 8px rgba(255,90,31,0.35);
+  }
+  .logo-mark svg{ width:12px; height:12px; }
+  .nav-links{ display:flex; gap:32px; font-size:14px; font-weight:500; color: var(--ink-soft); }
+  .nav-links a:hover{ color: var(--ink); }
+  .nav-cta{ display:flex; align-items:center; gap:20px; }
+  @media (max-width: 720px){ .nav-links{ display:none; } }
+
+  /* ---------- BUTTONS ---------- */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center;
+    padding: 13px 24px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .btn-primary{
+    background: var(--hot);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(255,90,31,0.35);
+  }
+  .btn-primary:hover{ background: var(--hot-dark); transform: translateY(-1px); box-shadow: 0 8px 20px rgba(255,90,31,0.4); }
+  .btn-ghost{
+    background: transparent;
+    color: var(--ink);
+    font-size:14px; font-weight:600;
+    padding: 12px 6px;
+  }
+  .btn-ghost:hover{ color: var(--hot-dark); }
+  .btn-secondary{
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .btn-secondary:hover{ border-color: var(--ink-faint); }
+
+  /* ---------- HERO ---------- */
+  .hero{ padding: 96px 0 60px; }
+  .hero-grid{
+    display:grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 64px;
+    align-items:center;
+  }
+  @media (max-width: 900px){ .hero-grid{ grid-template-columns: 1fr; } }
+
+  .hero h1{
+    font-size: 52px;
+    line-height: 1.06;
+    font-weight: 700;
+  }
+  .hero h1 .accent{ color: var(--hot); }
+  .hero-sub{
+    margin-top: 22px;
+    font-size: 18px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+    max-width: 480px;
+  }
+  .hero-ctas{ display:flex; align-items:center; gap: 8px; margin-top: 34px; flex-wrap: wrap; }
+  .hero-note{ margin-top:16px; font-size:13px; color: var(--ink-faint); }
+
+  @media (max-width: 720px){ .hero h1{ font-size: 36px; } }
+
+  /* ---------- HERO DEMO WIDGET (signature element) ---------- */
+  .demo-card{
+    background: var(--paper);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 22px;
+    border: 1px solid var(--line);
+  }
+  .demo-card-head{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 16px;
+  }
+  .demo-title{ font-size:13px; font-weight:600; color: var(--ink-soft); text-transform:uppercase; letter-spacing:0.03em; }
+  .demo-live{
+    display:flex; align-items:center; gap:6px;
+    font-size: 12px; font-weight:600; color: var(--hot-dark);
+  }
+  .demo-live-dot{ width:6px; height:6px; border-radius:50%; background: var(--hot); animation: pulse 1.8s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+
+  .lead-row{
+    display:flex; align-items:center; gap:12px;
+    padding: 13px 12px;
+    border-radius: var(--radius-md);
+    margin-bottom: 6px;
+    transition: background .3s ease;
+  }
+  .lead-row:hover{ background: var(--cream-alt); }
+  .temp-dot{
+    width:9px; height:9px; border-radius:50%;
+    flex-shrink:0;
+    transition: background-color .6s ease, box-shadow .6s ease;
+  }
+  .lead-info{ flex:1; min-width:0; }
+  .lead-name{ font-size:14px; font-weight:600; }
+  .lead-meta{ font-size:12px; color: var(--ink-faint); margin-top:1px; }
+  .lead-value{ font-size:13px; font-weight:600; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+  .temp-hot{ background: var(--hot); box-shadow:0 0 0 4px rgba(255,90,31,0.15); }
+  .temp-warm{ background: var(--warm); box-shadow:0 0 0 4px rgba(255,154,68,0.15); }
+  .temp-cooling{ background: var(--cooling); box-shadow:0 0 0 4px rgba(93,122,156,0.15); }
+  .temp-cold{ background: var(--cold); box-shadow:0 0 0 4px rgba(175,192,211,0.2); }
+
+  .demo-reheat-row{
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+    display:flex; align-items:center; justify-content:space-between;
+    gap: 12px;
+  }
+  .demo-reheat-text{ font-size:13px; color: var(--ink-soft); }
+  .demo-reheat-text b{ color: var(--ink); }
+  .reheat-btn{
+    background: var(--ink);
+    color:#fff;
+    font-size:13px; font-weight:600;
+    padding: 9px 16px;
+    border-radius: 8px;
+    transition: background .15s ease, transform .15s ease;
+  }
+  .reheat-btn:hover{ background: var(--hot-dark); transform: translateY(-1px); }
+  .reheat-btn.done{ background: var(--hot); }
+
+  /* ---------- PROBLEM ---------- */
+  .problem{ background: var(--cream-alt); border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .problem-inner{ max-width: 700px; }
+  .problem h2{ font-size: 34px; line-height:1.2; }
+  .problem p{ margin-top: 20px; font-size:17px; line-height:1.75; color: var(--ink-soft); }
+  .problem p + p{ margin-top:16px; }
+  .problem strong{ color: var(--ink); }
+
+  /* ---------- SOLUTION ---------- */
+  .solution-top{ max-width: 620px; }
+  .solution h2{ font-size: 34px; line-height:1.2; }
+  .solution-lede{ margin-top:18px; font-size:17px; color: var(--ink-soft); line-height:1.7; }
+
+  .temp-scale{
+    margin-top: 56px;
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 800px){ .temp-scale{ grid-template-columns: repeat(2, 1fr); } }
+
+  .temp-card{
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 22px 18px;
+  }
+  .temp-card-dot{ width:12px; height:12px; border-radius:50%; margin-bottom:14px; }
+  .temp-card h4{ font-size:15px; font-weight:600; }
+  .temp-card .range{ font-size:12px; color: var(--ink-faint); margin-top:2px; }
+  .temp-card p{ font-size:13.5px; color: var(--ink-soft); margin-top:10px; line-height:1.55; }
+
+  /* ---------- FEATURES ---------- */
+  .features{ background: var(--cream); }
+  .section-head{ max-width: 560px; margin-bottom: 56px; }
+  .section-head h2{ font-size: 34px; line-height:1.2; }
+  .section-head p{ margin-top:14px; font-size:16px; color: var(--ink-soft); }
+
+  .feature-list{ display:flex; flex-direction:column; }
+  .feature-row{
+    display:grid;
+    grid-template-columns: 80px 1fr 1fr;
+    gap: 32px;
+    padding: 36px 0;
+    border-top: 1px solid var(--line);
+    align-items: start;
+  }
+  .feature-row:last-child{ border-bottom: 1px solid var(--line); }
+  @media (max-width: 800px){
+    .feature-row{ grid-template-columns: 1fr; gap:10px; }
+    .feature-num{ margin-bottom: -6px; }
+  }
+  .feature-num{ font-family:'General Sans',sans-serif; font-size:14px; font-weight:600; color: var(--ink-faint); padding-top:3px; }
+  .feature-head h3{ font-size: 21px; font-weight:600; }
+  .feature-body p{ font-size:15px; color: var(--ink-soft); line-height:1.65; }
+  .feature-benefits{ margin-top:14px; display:flex; flex-direction:column; gap:8px; }
+  .feature-benefits li{
+    font-size:13.5px; color: var(--ink-soft);
+    padding-left:18px; position:relative;
+  }
+  .feature-benefits li::before{
+    content:"";
+    position:absolute; left:0; top:7px;
+    width:6px; height:6px; border-radius:50%;
+    background: var(--hot);
+  }
+
+  /* ---------- HOW IT WORKS ---------- */
+  .how{ background: var(--cream-alt); border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .how-steps{ display:grid; grid-template-columns: repeat(3,1fr); gap: 28px; margin-top: 48px; }
+  @media (max-width: 800px){ .how-steps{ grid-template-columns:1fr; } }
+  .how-step{ position:relative; }
+  .how-num{
+    font-family:'General Sans',sans-serif;
+    font-size: 42px; font-weight:700;
+    color: transparent;
+    -webkit-text-stroke: 1.4px var(--hot);
+    line-height:1;
+    margin-bottom: 18px;
+  }
+  .how-step h3{ font-size: 18px; font-weight:600; }
+  .how-step p{ margin-top:10px; font-size:14.5px; color: var(--ink-soft); line-height:1.65; }
+
+  /* ---------- COMPARISON ---------- */
+  .compare-table{
+    margin-top: 48px;
+    width:100%;
+    border-collapse: collapse;
+    background: var(--paper);
+    border-radius: var(--radius-lg);
+    overflow:hidden;
+    box-shadow: var(--shadow-md);
+  }
+  .compare-table th, .compare-table td{
+    text-align:left;
+    padding: 18px 22px;
+    font-size: 14.5px;
+    border-bottom: 1px solid var(--line);
+  }
+  .compare-table th{
+    font-family:'General Sans',sans-serif;
+    font-weight:600;
+    background: var(--cream-alt);
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:0.02em;
+    color: var(--ink-soft);
+  }
+  .compare-table tr:last-child td{ border-bottom:none; }
+  .compare-table td:first-child{ color: var(--ink-soft); font-weight:500; width:26%; }
+  .compare-table td.ember-col{ font-weight:600; color: var(--hot-dark); }
+  .compare-table td.them-col{ color: var(--ink-faint); }
+  @media (max-width:700px){
+    .compare-table{ font-size:13px; }
+    .compare-table th, .compare-table td{ padding: 13px 12px; }
+  }
+
+  /* ---------- TESTIMONIALS ---------- */
+  .testimonials{ background: var(--cream); }
+  .t-grid{ display:grid; grid-template-columns: repeat(3,1fr); gap: 22px; margin-top: 48px; }
+  @media (max-width: 900px){ .t-grid{ grid-template-columns:1fr; } }
+  .t-card{
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 28px 26px;
+    display:flex; flex-direction:column; justify-content:space-between;
+  }
+  .t-quote{ font-size:14.5px; line-height:1.7; color: var(--ink); }
+  .t-quote::before{ content:"\201C"; color: var(--hot); font-weight:700; }
+  .t-person{ margin-top:22px; display:flex; align-items:center; gap:12px; }
+  .t-avatar{
+    width:36px; height:36px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:600; font-size:13px; color:#fff;
+  }
+  .t-name{ font-size:13.5px; font-weight:600; }
+  .t-role{ font-size:12px; color: var(--ink-faint); margin-top:1px; }
+
+  /* ---------- FAQ ---------- */
+  .faq{ background: var(--cream-alt); border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .faq-list{ margin-top: 44px; max-width: 760px; }
+  .faq-item{ border-bottom: 1px solid var(--line); }
+  .faq-item:first-child{ border-top: 1px solid var(--line); }
+  .faq-q{
+    width:100%;
+    display:flex; align-items:center; justify-content:space-between;
+    gap: 20px;
+    padding: 22px 4px;
+    background:none;
+    text-align:left;
+    font-family:'General Sans',sans-serif;
+    font-size: 16px; font-weight:600;
+    color: var(--ink);
+  }
+  .faq-icon{
+    flex-shrink:0;
+    width:22px; height:22px;
+    border-radius:50%;
+    border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+    transition: transform .25s ease, border-color .25s ease;
+  }
+  .faq-icon::before, .faq-icon::after{
+    content:""; position:absolute; background: var(--ink-soft);
+  }
+  .faq-icon::before{ width:9px; height:1.4px; }
+  .faq-icon::after{ width:1.4px; height:9px; transition: opacity .2s ease; }
+  .faq-item.open .faq-icon::after{ opacity:0; }
+  .faq-item.open .faq-icon{ transform: rotate(180deg); border-color: var(--hot); }
+  .faq-a{
+    max-height:0;
+    overflow:hidden;
+    transition: max-height .3s ease;
+  }
+  .faq-a-inner{ padding: 0 4px 24px; font-size:14.5px; color: var(--ink-soft); line-height:1.7; max-width: 640px; }
+
+  /* ---------- FINAL CTA ---------- */
+  .final-cta{ text-align:center; padding: 130px 0; }
+  .final-cta h2{ font-size: 40px; line-height:1.15; max-width: 640px; margin: 0 auto; }
+  .final-cta p{ margin-top:16px; font-size:16px; color: var(--ink-soft); }
+  .final-cta .hero-ctas{ justify-content:center; margin-top:32px; }
+  @media (max-width: 720px){ .final-cta h2{ font-size:28px; } }
+
+  footer{ border-top: 1px solid var(--line); padding: 32px 0; }
+  footer .wrap{ display:flex; align-items:center; justify-content:space-between; font-size:13px; color: var(--ink-faint); }
+  @media (max-width: 600px){ footer .wrap{ flex-direction:column; gap:10px; text-align:center; } }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+
+  :focus-visible{ outline: 2px solid var(--hot); outline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="logo">
+      <span class="logo-mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2C10 6 6 8 6 13a6 6 0 0012 0c0-2-1-3-2-4 0 2-1 3-2 2 1-3-1-6-2-9z" fill="white"/></svg>
+      </span>
+      Ember
+    </div>
+    <div class="nav-links">
+      <a href="#solution">Product</a>
+      <a href="#features">Features</a>
+      <a href="#compare">Why Ember</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <div class="nav-cta">
+      <a href="#" class="btn-ghost">Log in</a>
+      <a href="#" class="btn btn-primary">Start free</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">Now tracking deal momentum, not just deal stage</div>
+      <h1>Your pipeline isn't losing to competitors.<br>It's losing to <span class="accent">silence.</span></h1>
+      <p class="hero-sub">Ember is the CRM that tells you which deals are going cold — before it's too late to save them. No setup. No busywork. Just the one thing that actually kills small-team sales.</p>
+      <div class="hero-ctas">
+        <a href="#" class="btn btn-primary">Start using Ember — free</a>
+        <a href="#how" class="btn-ghost">See how it works (30 sec) →</a>
+      </div>
+      <p class="hero-note">No credit card. Set up your pipeline in under five minutes.</p>
+    </div>
+
+    <div class="demo-card">
+      <div class="demo-card-head">
+        <span class="demo-title">Needs attention</span>
+        <span class="demo-live"><span class="demo-live-dot"></span> Live</span>
+      </div>
+
+      <div class="lead-row">
+        <span class="temp-dot temp-hot"></span>
+        <div class="lead-info">
+          <div class="lead-name">Priya Raman · Loop Studio</div>
+          <div class="lead-meta">Contacted today</div>
+        </div>
+        <span class="lead-value">$8,400</span>
+      </div>
+
+      <div class="lead-row">
+        <span class="temp-dot temp-warm"></span>
+        <div class="lead-info">
+          <div class="lead-name">Marcus Webb · Fielder</div>
+          <div class="lead-meta">6 days since contact</div>
+        </div>
+        <span class="lead-value">$4,200</span>
+      </div>
+
+      <div class="lead-row" id="demo-row">
+        <span class="temp-dot temp-cooling" id="demo-dot"></span>
+        <div class="lead-info">
+          <div class="lead-name">Dana Ferreira · Ferreira Advisory</div>
+          <div class="lead-meta" id="demo-meta">14 days since contact</div>
+        </div>
+        <span class="lead-value">$12,000</span>
+      </div>
+
+      <div class="lead-row">
+        <span class="temp-dot temp-cold"></span>
+        <div class="lead-info">
+          <div class="lead-name">Owen Tate · Tate & Co</div>
+          <div class="lead-meta">27 days since contact</div>
+        </div>
+        <span class="lead-value">$2,900</span>
+      </div>
+
+      <div class="demo-reheat-row">
+        <span class="demo-reheat-text" id="demo-text">Dana's deal is <b>cooling</b> — reheat it?</span>
+        <button class="reheat-btn" id="reheat-btn" onclick="reheatDemo()">Log Contact</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section class="problem">
+  <div class="wrap">
+    <div class="problem-inner">
+      <div class="eyebrow">The real reason deals die</div>
+      <h2>It's not that you're bad at sales.<br>It's that deals go quiet.</h2>
+      <p>You didn't lose that deal to a competitor. You lost it because it sat in <strong>"Proposal Sent"</strong> for six weeks and nobody noticed.</p>
+      <p>Every CRM shows you <strong>where</strong> a deal is. None of them show you <strong>how alive</strong> it is.</p>
+      <p>So you end up doing the job yourself — scrolling through your pipeline, trying to remember who you haven't talked to in a while. Some weeks you catch it. Some weeks you don't. And the deals you don't catch don't announce themselves. They just stop.</p>
+      <p>By the time you notice, it's not a follow-up anymore. It's a rescue mission.</p>
+    </div>
+  </div>
+</section>
+
+<!-- SOLUTION -->
+<section class="solution" id="solution">
+  <div class="wrap">
+    <div class="solution-top">
+      <div class="eyebrow">The idea behind Ember</div>
+      <h2>Meet Deal Temperature.</h2>
+      <p class="solution-lede">Ember tracks one thing every other CRM ignores: how long it's been since you talked to someone. Every lead has a live temperature, calculated automatically. No fields to fill in. No workflows to build. You add a lead, and Ember starts watching it for you.</p>
+    </div>
+
+    <div class="temp-scale">
+      <div class="temp-card">
+        <div class="temp-card-dot temp-hot"></div>
+        <h4>Hot</h4>
+        <div class="range">0–3 days</div>
+        <p>Contacted recently. This deal is moving — keep the momentum going.</p>
+      </div>
+      <div class="temp-card">
+        <div class="temp-card-dot temp-warm"></div>
+        <h4>Warm</h4>
+        <div class="range">4–10 days</div>
+        <p>Still active, but due for a touchpoint before it starts to drift.</p>
+      </div>
+      <div class="temp-card">
+        <div class="temp-card-dot temp-cooling"></div>
+        <h4>Cooling</h4>
+        <div class="range">11–20 days</div>
+        <p>Going quiet. Ember flags it on your dashboard before you lose your window.</p>
+      </div>
+      <div class="temp-card">
+        <div class="temp-card-dot temp-cold"></div>
+        <h4>Cold</h4>
+        <div class="range">21+ days</div>
+        <p>At risk of dying silently. One click reheats it and gets you back in the room.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">What's inside</div>
+      <h2>Five things. Nothing you don't need.</h2>
+      <p>Every feature exists to serve one job: helping you notice a deal going quiet before it's gone.</p>
+    </div>
+
+    <div class="feature-list">
+      <div class="feature-row">
+        <div class="feature-num">01</div>
+        <div class="feature-head">
+          <h3>Deal Temperature</h3>
+        </div>
+        <div class="feature-body">
+          <p>Every open deal is automatically marked Hot, Warm, Cooling, or Cold based on how long it's been since you last reached out. No manual tagging. No setup.</p>
+          <ul class="feature-benefits">
+            <li>Catch deals going quiet while there's still time to save them</li>
+            <li>Stop relying on memory to know who needs a follow-up</li>
+            <li>See risk at a glance, not buried in a report</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feature-row">
+        <div class="feature-num">02</div>
+        <div class="feature-head"><h3>Needs Attention</h3></div>
+        <div class="feature-body">
+          <p>Ember surfaces the five deals that need you most, right on your dashboard — sorted coldest first. No digging, no filtering, no decisions before you can start working.</p>
+          <ul class="feature-benefits">
+            <li>Open Ember and know exactly where to start</li>
+            <li>Never spend your first 20 minutes figuring out what to do</li>
+            <li>Turns pipeline management into a 5-minute morning habit</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feature-row">
+        <div class="feature-num">03</div>
+        <div class="feature-head"><h3>One-Click Reheat</h3></div>
+        <div class="feature-body">
+          <p>Hit "Log Contact" on any deal and it instantly goes back to Hot. No forms, no dropdowns, no five-step process standing between you and the thing that actually matters.</p>
+          <ul class="feature-benefits">
+            <li>Following up takes seconds, so you actually do it</li>
+            <li>Your pipeline reflects reality in real time</li>
+            <li>Small effort, immediate visible payoff</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feature-row">
+        <div class="feature-num">04</div>
+        <div class="feature-head"><h3>A Pipeline You Can Read</h3></div>
+        <div class="feature-body">
+          <p>No pipeline builder. No custom fields. No admin panel. Just a clean list of your deals, sorted by what matters, the moment you sign up.</p>
+          <ul class="feature-benefits">
+            <li>Nothing to configure before you get value</li>
+            <li>Every teammate understands it in under a minute</li>
+            <li>Scales with a small team instead of demanding one</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feature-row">
+        <div class="feature-num">05</div>
+        <div class="feature-head"><h3>Status That Stays Out of Your Way</h3></div>
+        <div class="feature-body">
+          <p>New, Contacted, In Conversation, Proposal Sent, Won or Lost. You control the stage — Ember controls the urgency. Two different jobs, split the way they should be.</p>
+          <ul class="feature-benefits">
+            <li>No pipeline architecture decisions before you can sell</li>
+            <li>Stage reflects your judgment; temperature reflects the clock</li>
+            <li>Nothing to misconfigure, because there's nothing to configure</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="wrap">
+    <div class="section-head" style="margin-bottom:0;">
+      <div class="eyebrow">Getting started</div>
+      <h2>Three steps. That's the whole onboarding.</h2>
+    </div>
+    <div class="how-steps">
+      <div class="how-step">
+        <div class="how-num">01</div>
+        <h3>Add a lead</h3>
+        <p>Name, company, deal value. Takes fifteen seconds. Ember marks it Hot the moment it's created.</p>
+      </div>
+      <div class="how-step">
+        <div class="how-num">02</div>
+        <h3>Ember watches the clock</h3>
+        <p>No action needed. As days pass without contact, the deal's temperature shifts — automatically.</p>
+      </div>
+      <div class="how-step">
+        <div class="how-num">03</div>
+        <h3>Reheat what's cooling</h3>
+        <p>Check your dashboard, see what needs you, hit Reheat. The deal comes back to life — and so does your pipeline.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMPARISON -->
+<section id="compare">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">Why choose Ember</div>
+      <h2>Built for the team you actually have.</h2>
+      <p>Most CRMs were built for teams with a RevOps hire. Ember was built for the two people actually closing the deals.</p>
+    </div>
+    <table class="compare-table">
+      <thead>
+        <tr><th>&nbsp;</th><th>HubSpot / Zoho</th><th>Ember</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Tells you</td><td class="them-col">Where a deal is</td><td class="ember-col">Whether a deal is still alive</td></tr>
+        <tr><td>Setup time</td><td class="them-col">Hours of configuration</td><td class="ember-col">Zero — works on day one</td></tr>
+        <tr><td>Alerts</td><td class="them-col">You have to build them</td><td class="ember-col">Built in, automatic</td></tr>
+        <tr><td>Built for</td><td class="them-col">Sales orgs with admins</td><td class="ember-col">Founders and small teams</td></tr>
+        <tr><td>Feels like</td><td class="them-col">Enterprise software</td><td class="ember-col">A tool that has your back</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="testimonials">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">From teams using Ember</div>
+      <h2>Deals stop disappearing quietly.</h2>
+    </div>
+    <div class="t-grid">
+      <div class="t-card">
+        <p class="t-quote">I used to lose deals I genuinely forgot were in progress. Ember's temperature thing sounds like a gimmick until you open your dashboard and realize three deals have gone silent without you noticing. Now they don't.</p>
+        <div class="t-person">
+          <div class="t-avatar" style="background:var(--hot);">PR</div>
+          <div>
+            <div class="t-name">Priya Raman</div>
+            <div class="t-role">Founder, Loop Studio</div>
+          </div>
+        </div>
+      </div>
+      <div class="t-card">
+        <p class="t-quote">We tried HubSpot for about two weeks. Between the fields and the workflow builder, we spent more time setting up the CRM than using it. Ember took five minutes and we were tracking real deals that same afternoon.</p>
+        <div class="t-person">
+          <div class="t-avatar" style="background:var(--cooling);">MW</div>
+          <div>
+            <div class="t-name">Marcus Webb</div>
+            <div class="t-role">Co-founder, Fielder</div>
+          </div>
+        </div>
+      </div>
+      <div class="t-card">
+        <p class="t-quote">The Reheat button is stupidly simple and I love it for that. One click, deal's back on my radar, done. It's the only tool I've used that makes follow-up feel easy instead of a chore I'm avoiding.</p>
+        <div class="t-person">
+          <div class="t-avatar" style="background:var(--warm);">DF</div>
+          <div>
+            <div class="t-name">Dana Ferreira</div>
+            <div class="t-role">Principal Consultant, Ferreira Advisory</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq" id="faq">
+  <div class="wrap">
+    <div class="section-head" style="margin-bottom:0;">
+      <div class="eyebrow">Questions</div>
+      <h2>Everything you're wondering.</h2>
+    </div>
+
+    <div class="faq-list" id="faq-list">
+      <div class="faq-item">
+        <button class="faq-q"><span>Is Ember a full CRM, or just a follow-up tracker?</span><span class="faq-icon"></span></button>
+        <div class="faq-a"><div class="faq-a-inner">Ember is a complete CRM — leads, deal values, stages, notes, contact info — built around one core idea: that momentum matters as much as pipeline stage. If you're managing more than a handful of active deals and don't want to babysit a spreadsheet, it's built for you.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q"><span>How does Deal Temperature actually work?</span><span class="faq-icon"></span></button>
+        <div class="faq-a"><div class="faq-a-inner">It's based on how many days have passed since your last logged contact with a lead. 0–3 days is Hot, 4–10 is Warm, 11–20 is Cooling, 21+ is Cold. It recalculates automatically — you never have to set or update it yourself.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q"><span>Do I need to configure anything before I start?</span><span class="faq-icon"></span></button>
+        <div class="faq-a"><div class="faq-a-inner">No. There's no pipeline builder, no custom fields to define, no automation rules to write. Add a lead and Ember is already working.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q"><span>What happens when I mark a deal Won or Lost?</span><span class="faq-icon"></span></button>
+        <div class="faq-a"><div class="faq-a-inner">Closed deals leave the active pipeline and stop being tracked for temperature — there's nothing left to keep warm. You can still find them, just not in your day-to-day view.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q"><span>Is this built for teams, or just solo founders?</span><span class="faq-icon"></span></button>
+        <div class="faq-a"><div class="faq-a-inner">Both. Ember is designed for teams of roughly two to eight people — small enough that everyone can see the whole pipeline without needing an admin to manage it for them.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q"><span>How is this different from just setting reminders in my calendar?</span><span class="faq-icon"></span></button>
+        <div class="faq-a"><div class="faq-a-inner">Reminders require you to predict in advance who'll need a follow-up. Ember doesn't guess — it watches actual contact history and tells you, after the fact, who's actually gone quiet. It's reactive to reality, not your calendar's memory of your intentions.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="final-cta">
+  <div class="wrap">
+    <div class="eyebrow" style="justify-content:center;">Ready when you are</div>
+    <h2>Stop losing deals to silence.</h2>
+    <p>Every pipeline has a few deals quietly going cold right now. Ember shows you exactly which ones — before they're gone for good.</p>
+    <div class="hero-ctas">
+      <a href="#" class="btn btn-primary">Start using Ember — free</a>
+    </div>
+    <p class="hero-note">No credit card. No setup call. Just your pipeline, five minutes from now.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Ember. Don't let your pipeline go cold.</span>
+    <span>Made for teams of two to eight.</span>
+  </div>
+</footer>
+
+<script>
+  // FAQ accordion
+  document.querySelectorAll('.faq-item').forEach(item => {
+    const btn = item.querySelector('.faq-q');
+    const a = item.querySelector('.faq-a');
+    btn.addEventListener('click', () => {
+      const isOpen = item.classList.contains('open');
+      document.querySelectorAll('.faq-item.open').forEach(openItem => {
+        openItem.classList.remove('open');
+        openItem.querySelector('.faq-a').style.maxHeight = null;
+      });
+      if(!isOpen){
+        item.classList.add('open');
+        a.style.maxHeight = a.scrollHeight + 40 + 'px';
+      }
+    });
+  });
+
+  // Hero demo: cooling deal animates toward cold, "Log Contact" reheats it
+  let demoState = 0; // 0 = cooling, 1 = cold, 2 = reheated(hot)
+  const dot = document.getElementById('demo-dot');
+  const meta = document.getElementById('demo-meta');
+  const text = document.getElementById('demo-text');
+  const btn = document.getElementById('reheat-btn');
+
+  function advanceDemo(){
+    if(demoState === 0){
+      demoState = 1;
+      dot.className = 'temp-dot temp-cold';
+      meta.textContent = '24 days since contact';
+      text.innerHTML = "Dana's deal is <b>cold</b> — reheat it?";
+    } else if(demoState === 1){
+      // hold, waiting for user click
+    }
+  }
+
+  function reheatDemo(){
+    dot.className = 'temp-dot temp-hot';
+    meta.textContent = 'Contacted just now';
+    text.innerHTML = "Nice — Dana's deal is <b>hot</b> again.";
+    btn.textContent = 'Logged ✓';
+    btn.classList.add('done');
+    demoState = 2;
+    setTimeout(() => {
+      dot.className = 'temp-dot temp-cooling';
+      meta.textContent = '14 days since contact';
+      text.innerHTML = "Dana's deal is <b>cooling</b> — reheat it?";
+      btn.textContent = 'Log Contact';
+      btn.classList.remove('done');
+      demoState = 0;
+      setTimeout(advanceDemo, 4500);
+    }, 3200);
+  }
+
+  setTimeout(advanceDemo, 4500);
+</script>
+
+</body>
+</html>
